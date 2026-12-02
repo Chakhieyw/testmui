@@ -42,25 +42,6 @@ export default function AppToolbar({ onMenuClick }: AppToolbarProps) {
         <IconButton onClick={onMenuClick} aria-label="Toggle navigation">
           <MenuRounded />
         </IconButton>
-        {/* ช่องค้นหา — ซ่อนบนจอเล็ก (xs), ไอคอนแว่นขยายใส่ทาง startAdornment */}
-        <TextField
-          placeholder="Search…"
-          size="small"
-          sx={{
-            display: { xs: "none", sm: "block" },
-            width: 280,
-            "& .MuiOutlinedInput-root": { bgcolor: "background.default" },
-          }}
-          slotProps={{
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchRounded fontSize="small" />
-                </InputAdornment>
-              ),
-            },
-          }}
-        />
         {/* ตัวคั่นที่ยืดหยุ่น ดันของฝั่งขวาไปชนขอบ */}
         <Box sx={{ flexGrow: 1 }} />
         {/* กระดิ่งแจ้งเตือน (ยังไม่ผูกการทำงาน) */}
@@ -86,8 +67,8 @@ export default function AppToolbar({ onMenuClick }: AppToolbarProps) {
           anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
           transformOrigin={{ vertical: "top", horizontal: "right" }}
         >
-          <MenuItem onClick={() => setAnchorEl(null)}>Profile</MenuItem>
-          <MenuItem onClick={() => setAnchorEl(null)}>
+          <MenuItem onClick={() => router.push("/profile")}>Profile</MenuItem>
+          <MenuItem onClick={() => router.push("/settings")}>
             Account settings
           </MenuItem>
           <MenuItem onClick={() => router.push("/")}>Sign out</MenuItem>

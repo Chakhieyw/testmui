@@ -16,6 +16,7 @@ import Typography from "@mui/material/Typography";
 import DashboardRounded from "@mui/icons-material/DashboardRounded";
 import PersonIcon from "@mui/icons-material/Person";
 import SupervisorAccountIcon from "@mui/icons-material/SupervisorAccount";
+import SettingsRounded from "@mui/icons-material/SettingsRounded";
 
 // รายการเมนู: label = ชื่อที่แสดง, path = URL ปลายทาง, icon = ไอคอนหน้าเมนู
 const navItems = [
@@ -68,9 +69,7 @@ export default function Sidebar({ onNavigate }: SidebarProps) {
           Acme Inc.
         </Typography>
       </Box>
-
       <Divider /> {/* เส้นแบ่งหัวออกจากเมนู */}
-
       {/* รายการเมนูหลัก */}
       <List sx={{ px: 1.5, py: 1.5, flexGrow: 1 }}>
         {navItems.map((item) => {
@@ -108,7 +107,6 @@ export default function Sidebar({ onNavigate }: SidebarProps) {
         })}
       </List>
       <Divider /> {/* เส้นแบ่งเมนูออกจากกล่องโปรโมชั่น */}
-
       {/* กล่อง "Upgrade to Pro" ตรึงอยู่ล่างสุดของ sidebar */}
       <Box sx={{ p: 3 }}>
         <Box

@@ -18,6 +18,7 @@ import LockOutlined from "@mui/icons-material/LockOutlined";
 import Google from "@mui/icons-material/Google";
 import { useRouter } from "next/navigation";
 import PasswordInput from "./PasswordInput";
+import Alert from "@mui/material/Alert";
 
 export default function LoginForm() {
   const [rememberMe, setRememberMe] = useState(true); // สถานะ checkbox
@@ -61,7 +62,7 @@ export default function LoginForm() {
             </Typography>
             <Typography variant="body2" color="text.secondary">
               Don&apos;t have an account?{" "}
-              <Link href="#" underline="hover" sx={{ fontWeight: 600 }}>
+              <Link href="/signup" underline="hover" sx={{ fontWeight: 600 }}>
                 Sign up
               </Link>
             </Typography>
@@ -129,7 +130,8 @@ export default function LoginForm() {
                 fullWidth
                 variant="contained"
                 size="large"
-                loading={submitting} // หมุนตอนกำลัง submit
+                loading={submitting}
+                // หมุนตอนกำลัง submit
               >
                 Sign in
               </Button>
