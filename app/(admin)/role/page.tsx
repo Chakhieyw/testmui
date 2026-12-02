@@ -1,7 +1,7 @@
 "use client";
 
-// หน้า Roles (/role) — ข้อมูลจริงจาก backend (GET/POST /api/roles)
-// การ์ด RoleCard และตาราง RolesTable วนจาก state เดียวกัน เพิ่มแล้วอัปเดตทันที
+// หน้า Roles (/role) — ข้อมูลจริงจาก backend
+// โครง: fetch เมื่อเปิดหน้า → การ์ด RoleCard + ตาราง RolesTable (state เดียวกัน) + AddRoleDialog (POST)
 import { useEffect, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -12,9 +12,8 @@ import PageHeader from "../../components/PageHeader";
 import RoleCard from "../../components/RoleCard";
 import RolesTable from "../../components/RolesTable";
 import AddRoleDialog from "../../components/AddRoleDialog";
+import { apiGet, apiSend } from "../../lib/api";
 import type { Role } from "../../data/roles";
-
-const API = "http://localhost:4000/api/roles";
 
 export default function RolePage() {
   const [roles, setRoles] = useState<Role[]>([]);
@@ -22,24 +21,22 @@ export default function RolePage() {
   const [error, setError] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
-  // ดึง roles จาก backend เมื่อเปิดหน้า — setState ทั้งหมดอยู่หลัง await
+  // โหลด roles จาก backend เมื่อเปิดหน้า
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(API);
-        if (!res.ok) throw new Error("Failed to load roles.");
-        const body = await res.json();
+        const body = await apiGet<{ roles: Role[] }>("/api/roles");
         setRoles(body.roles);
         setError(null);
-      } catch {
-        setError("Cannot reach the server. Is the backend running?");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load roles.");
       } finally {
         setLoading(false);
       }
     })();
   }, []);
 
-  // รหัสถัดไป เช่นมี 4 → "#ROLE-005" (เลขมากสุด + 1)
+  // รหัสถัดไป เช่นมี 4 → "#ROLE-005" (เลขมากสุด + 1, รูปแบบ 3 หลัก)
   const nextId = `#ROLE-${String(
     roles.reduce(
       (max, r) => Math.max(max, Number(r.id.replace("#ROLE-", "")) || 0),
@@ -47,15 +44,9 @@ export default function RolePage() {
     ) + 1,
   ).padStart(3, "0")}`;
 
-  // เพิ่ม role: POST → สำเร็จค่อยเพิ่มใน state (throw ข้อความ error ให้ dialog โชว์)
+  // เพิ่ม role: POST จริง → สำเร็จค่อยเพิ่มใน state (throw ให้ dialog โชว์ error)
   const addRole = async (role: Role) => {
-    const res = await fetch(API, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(role),
-    });
-    const body = await res.json();
-    if (!res.ok) throw new Error(body.error ?? "Failed to add role.");
+    const body = await apiSend<{ role: Role }>("/api/roles", "POST", role);
     setRoles((current) => [...current, body.role]);
   };
 
@@ -83,10 +74,9 @@ export default function RolePage() {
       )}
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-      {/* การ์ด + ตาราง — แสดงเมื่อโหลดเสร็จ */}
       {!loading && !error && (
         <>
-          {/* Role summary cards */}
+          {/* Role summary cards — วน 1 การ์ดต่อ 1 role */}
           <Box
             sx={{
               display: "grid",

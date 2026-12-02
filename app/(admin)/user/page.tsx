@@ -1,7 +1,7 @@
 "use client";
 
-// หน้า Users (/user) — ข้อมูลจริงจาก backend (GET/POST/DELETE /api/users)
-// เก็บ state รายชื่อ + loading + error; ตารางและ dialog อยู่ใน component แยก
+// หน้า Users (/user) — ข้อมูลจริงจาก backend
+// โครง: fetch เมื่อเปิดหน้า → UsersTable (ค้นหา/เรียง/pagination) + AddUserDialog (POST)
 import { useEffect, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -11,9 +11,8 @@ import AddRounded from "@mui/icons-material/AddRounded";
 import PageHeader from "../../components/PageHeader";
 import UsersTable from "../../components/UsersTable";
 import AddUserDialog from "../../components/AddUserDialog";
+import { apiGet, apiSend } from "../../lib/api";
 import type { UserRow } from "../../data/roles";
-
-const API = "http://localhost:4000/api/users";
 
 export default function UserPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -21,45 +20,36 @@ export default function UserPage() {
   const [error, setError] = useState<string | null>(null); // error จาก API
   const [addOpen, setAddOpen] = useState(false);
 
-  // ดึงรายชื่อจาก backend เมื่อเปิดหน้า — setState ทั้งหมดอยู่หลัง await
+  // โหลดรายชื่อจาก backend เมื่อเปิดหน้า
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(API);
-        if (!res.ok) throw new Error("Failed to load users.");
-        const body = await res.json();
+        const body = await apiGet<{ users: UserRow[] }>("/api/users");
         setUsers(body.users);
         setError(null);
-      } catch {
-        setError("Cannot reach the server. Is the backend running?");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load users.");
       } finally {
         setLoading(false);
       }
     })();
   }, []);
 
-  // เพิ่มผู้ใช้: POST → สำเร็จค่อยเพิ่มใน state (ข้อมูล = ที่ backend สร้างจริง)
+  // เพิ่มผู้ใช้: POST จริง → สำเร็จค่อยเพิ่มใน state (ข้อมูล = ที่ backend สร้าง)
   const addUser = async (input: Omit<UserRow, "status">) => {
-    const res = await fetch(API, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
-    const body = await res.json();
-    if (!res.ok) throw new Error(body.error ?? "Failed to add user.");
+    const body = await apiSend<{ user: UserRow }>("/api/users", "POST", input);
     setUsers((current) => [...current, body.user]);
   };
 
-  // ลบผู้ใช้: DELETE → สำเร็จค่อยเอาออกจาก state
+  // ลบผู้ใช้: DELETE จริง → สำเร็จค่อยเอาออกจาก state
   const deleteUser = async (email: string) => {
-    const res = await fetch(`${API}/${encodeURIComponent(email)}`, {
-      method: "DELETE",
-    });
-    if (!res.ok) {
-      setError("Failed to delete user.");
-      return;
+    try {
+      await apiSend(`/api/users/${encodeURIComponent(email)}`, "DELETE");
+      setUsers((current) => current.filter((u) => u.email !== email));
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete user.");
     }
-    setUsers((current) => current.filter((u) => u.email !== email));
   };
 
   return (
@@ -87,9 +77,7 @@ export default function UserPage() {
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       {/* ตาราง — แสดงเมื่อโหลดเสร็จ (ไม่ว่าจะมีข้อมูลหรือไม่) */}
-      {!loading && !error && (
-        <UsersTable users={users} onDelete={deleteUser} />
-      )}
+      {!loading && !error && <UsersTable users={users} onDelete={deleteUser} />}
 
       {/* Dialog เพิ่มผู้ใช้ — onAdd เป็น async ที่ยิง POST จริง */}
       <AddUserDialog

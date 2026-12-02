@@ -26,30 +26,32 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
         </Typography>
       </Box>
 
-      {/* ช่องแสดงข้อมูล — readOnly ทุกช่อง */}
+      {/* ช่องแสดงข้อมูล — readOnly ทุกช่อง
+          ใช้ value (controlled) ไม่ใช่ defaultValue เพื่อให้ค่าอัปเดตตาม props เสมอ
+          (defaultValue ยึดค่าแรกตอน render แรก — ถ้าข้อมูลจาก API มาทีหลังจะไม่เปลี่ยน) */}
       <Stack spacing={2}>
         <TextField
           label="Full name"
-          defaultValue={profile.name}
+          value={profile.name}
           fullWidth
           slotProps={{ input: { readOnly: true } }}
         />
         <TextField
           label="Email address"
           type="email"
-          defaultValue={profile.email}
+          value={profile.email}
           fullWidth
           slotProps={{ input: { readOnly: true } }}
         />
         <TextField
           label="Phone number"
-          defaultValue={profile.phone}
+          value={profile.phone}
           fullWidth
           slotProps={{ input: { readOnly: true } }}
         />
         <TextField
           label="Bio"
-          defaultValue={profile.bio}
+          value={profile.bio}
           multiline
           rows={3}
           fullWidth

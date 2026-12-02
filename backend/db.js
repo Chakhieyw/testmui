@@ -48,11 +48,25 @@ export async function ensureSchema() {
       amount        TEXT NOT NULL,
       status        TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS activities (
+      id            SERIAL PRIMARY KEY,
+      email         TEXT NOT NULL,             -- เจ้าของประวัติ (เชื่อมกับ users.email)
+      action        TEXT NOT NULL,
+      created_at    TEXT NOT NULL              -- แสดงเป็นข้อความ เช่น "Today, 09:15"
+    );
+  `);
+
+  // เพิ่มคอลัมน์ profile ให้ users (IF NOT EXISTS รันซ้ำได้ปลอดภัย)
+  await pool.query(`
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS phone  TEXT NOT NULL DEFAULT '';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS bio    TEXT NOT NULL DEFAULT '';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS joined TEXT NOT NULL DEFAULT 'Jan 2026';
   `);
 
   await seedUsers();
   await seedRoles();
   await seedOrders();
+  await seedProfileExtras();
 }
 
 async function seedUsers() {
@@ -119,7 +133,66 @@ async function seedOrders() {
   console.log("Seeded 5 orders");
 }
 
+// seed ข้อมูล profile (phone/bio) และประวัติกิจกรรม — ใส่ให้เฉพาะที่ยังว่าง
+async function seedProfileExtras() {
+  // ค่าเริ่มต้นของแต่ละคน (คนอื่น ๆ ใส่ phone สากลแบบสั้น ๆ)
+  await pool.query(`
+    UPDATE users SET phone = '+66 81 234 5678',
+                     bio   = 'Product manager who loves dashboards, clean UI and a good cup of coffee.',
+                     joined = 'Jan 2024'
+    WHERE lower(email) = 'somchai@example.com' AND phone = ''
+  `);
+  await pool.query(
+    `UPDATE users SET phone = '+66 60 000 000' || id::text
+     WHERE phone = '' AND lower(email) <> 'somchai@example.com'`,
+  );
+
+  // ประวัติกิจกรรมตัวอย่างของ somchai (ใส่ครั้งเดียว)
+  const { rows } = await pool.query(
+    "SELECT COUNT(*)::int AS n FROM activities WHERE lower(email) = 'somchai@example.com'",
+  );
+  if (rows[0].n === 0) {
+    const seed = [
+      ["Updated role permissions for Editor", "Today, 09:15"],
+      ["Added user Sofia Rossi", "Yesterday, 14:02"],
+      ["Exported monthly revenue report", "Nov 28, 16:40"],
+      ["Changed account password", "Nov 21, 11:05"],
+    ];
+    for (const [action, when] of seed) {
+      await pool.query(
+        "INSERT INTO activities (email, action, created_at) VALUES ($1, $2, $3)",
+        ["somchai@example.com", action, when],
+      );
+    }
+  }
+}
+
 // ===== ฟังก์ชันค้นหาที่ server.js เรียกใช้ =====
+
+// profile ของผู้ใช้ 1 คน (สำหรับ GET /api/profile) — รวมประวัติกิจกรรมล่าสุดด้วย
+export async function getProfileByEmail(email) {
+  const { rows } = await pool.query(
+    `SELECT name, email, phone, bio, joined, role, status
+     FROM users WHERE lower(email) = lower($1)`,
+    [email],
+  );
+  if (rows.length === 0) return null;
+
+  const { rows: activity } = await pool.query(
+    `SELECT id, action, created_at AS date FROM activities
+     WHERE lower(email) = lower($1) ORDER BY id DESC LIMIT 8`,
+    [email],
+  );
+  return { profile: rows[0], activity };
+}
+
+// ประวัติกิจกรรมของผู้ใช้ 1 คน (ล่าสุดก่อน) — ใช้ตอนเพิ่มกิจกรรมใหม่ก็ได้
+export async function addActivity(email, action) {
+  await pool.query(
+    "INSERT INTO activities (email, action, created_at) VALUES ($1, $2, $3)",
+    [email, action, new Date().toLocaleString("en-GB")],
+  );
+}
 
 export async function findUserByEmail(email) {
   const { rows } = await pool.query(

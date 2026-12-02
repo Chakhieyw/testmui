@@ -18,8 +18,7 @@ import {
   projects,
   type Order,
 } from "../../data/dashboard";
-
-const ORDERS_API = "http://localhost:4000/api/orders";
+import { apiGet } from "../../lib/api";
 
 export default function DashboardPage() {
   // ข้อมูล orders จาก backend (เริ่มด้วย static ไว้ก่อน กันหน้าว่างช่วงโหลด)
@@ -31,13 +30,15 @@ export default function DashboardPage() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(ORDERS_API);
-        if (!res.ok) throw new Error();
-        const body = await res.json();
+        const body = await apiGet<{ orders: Order[] }>("/api/orders");
         setOrders(body.orders);
         setOrdersError(null);
-      } catch {
-        setOrdersError("Cannot load orders from server — showing sample data.");
+      } catch (err) {
+        setOrdersError(
+          err instanceof Error
+            ? err.message
+            : "Cannot load orders — showing sample data.",
+        );
       } finally {
         setLoading(false);
       }

@@ -19,6 +19,7 @@ import Google from "@mui/icons-material/Google";
 import { useRouter } from "next/navigation";
 import PasswordInput from "./PasswordInput";
 import Alert from "@mui/material/Alert";
+import { apiSend } from "../lib/api";
 
 export default function LoginForm() {
   const [rememberMe, setRememberMe] = useState(true); // สถานะ checkbox
@@ -36,29 +37,16 @@ export default function LoginForm() {
     const data = new FormData(event.currentTarget);
 
     try {
-      const res = await fetch("http://localhost:4000/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: data.get("email"),
-          password: data.get("password"),
-        }),
+      await apiSend<{ user: { name: string } }>("/api/login", "POST", {
+        email: data.get("email"),
+        password: data.get("password"),
       });
-
-      if (!res.ok) {
-        const body = await res.json();
-        throw new Error(body.error ?? "Sign in failed.");
-      }
 
       // สำเร็จ → ไปหน้า dashboard
       router.push("/dashboard");
     } catch (err) {
-      // "Failed to fetch" = เรียกไม่ถึง server (backend ปิด) แสดงข้อความเข้าใจง่าย
-      setError(
-        err instanceof Error && err.message !== "Failed to fetch"
-          ? err.message
-          : "Cannot reach the server. Is the backend running?",
-      );
+      // error จาก backend (401) หรือเรียกไม่ถึง server — helper จัดข้อความให้แล้ว
+      setError(err instanceof Error ? err.message : "Sign in failed.");
       setSubmitting(false);
     }
   };
