@@ -18,7 +18,7 @@ import type { UserRow } from "../data/roles";
 type AddUserDialogProps = {
   open: boolean;
   onClose: () => void;
-  onAdd: (user: UserRow) => void; // callback ส่งผู้ใช้ใหม่กลับหน้า
+  onAdd: (user: Omit<UserRow, "status">) => Promise<void>; // ยิง POST จริง (throw ถ้าพลาด)
   existingEmails: string[]; // รายชื่ออีเมลที่มีอยู่ ใช้กันอีเมลซ้ำ
 };
 
@@ -31,6 +31,7 @@ export default function AddUserDialog({
   existingEmails,
 }: AddUserDialogProps) {
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false); // ระหว่างยิง POST ไป backend
 
   // ปิด dialog + เคลียร์ error (ค่าในช่องเคลียร์ด้วย reset ตอน submit)
   const handleClose = () => {
@@ -38,24 +39,32 @@ export default function AddUserDialog({
     onClose();
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const name = String(data.get("name")).trim();
     const email = String(data.get("email")).trim().toLowerCase();
     const role = String(data.get("role"));
 
-    // ตรวจอีเมลซ้ำกับรายชื่อที่มีอยู่
+    // ตรวจอีเมลซ้ำก่อนฝั่ง client (backend ตรวจซ้ำอีกชั้นด้วย UNIQUE)
     if (existingEmails.some((e) => e.toLowerCase() === email)) {
       setError("This email is already in use.");
       return;
     }
 
-    // ส่งผู้ใช้ใหม่กลับหน้า (สถานะเริ่มต้น Active) แล้วปิด dialog
-    onAdd({ name, email, role, status: "Active" });
+    setSaving(true);
     setError(null);
-    onClose();
-    (event.currentTarget as HTMLFormElement).reset();
+    try {
+      // onAdd จะ throw พร้อมข้อความจาก backend ถ้า API ปฏิเสธ (เช่น 409 อีเมลซ้ำ)
+      await onAdd({ name, email, role });
+      setError(null);
+      onClose();
+      (event.currentTarget as HTMLFormElement).reset();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -97,8 +106,10 @@ export default function AddUserDialog({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleClose}>Cancel</Button>
-          <Button type="submit" variant="contained">
+          <Button onClick={handleClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="contained" loading={saving}>
             Add user
           </Button>
         </DialogActions>

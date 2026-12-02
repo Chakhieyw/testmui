@@ -16,7 +16,6 @@ import Typography from "@mui/material/Typography";
 import DashboardRounded from "@mui/icons-material/DashboardRounded";
 import PersonIcon from "@mui/icons-material/Person";
 import SupervisorAccountIcon from "@mui/icons-material/SupervisorAccount";
-import SettingsRounded from "@mui/icons-material/SettingsRounded";
 
 // รายการเมนู: label = ชื่อที่แสดง, path = URL ปลายทาง, icon = ไอคอนหน้าเมนู
 const navItems = [

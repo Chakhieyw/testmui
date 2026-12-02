@@ -1,29 +1,63 @@
 "use client";
 
-// หน้า Roles (/role) — เก็บ state รายการ role + จัดการเพิ่ม
-// การ์ด (RoleCard) และตาราง (RolesTable) วนจาก state เดียวกัน เพิ่มแล้วอัปเดตทันที
-import { useState } from "react";
+// หน้า Roles (/role) — ข้อมูลจริงจาก backend (GET/POST /api/roles)
+// การ์ด RoleCard และตาราง RolesTable วนจาก state เดียวกัน เพิ่มแล้วอัปเดตทันที
+import { useEffect, useState } from "react";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
 import AddRounded from "@mui/icons-material/AddRounded";
 import PageHeader from "../../components/PageHeader";
 import RoleCard from "../../components/RoleCard";
 import RolesTable from "../../components/RolesTable";
 import AddRoleDialog from "../../components/AddRoleDialog";
-import { roles as initialRoles, type Role } from "../../data/roles";
+import type { Role } from "../../data/roles";
+
+const API = "http://localhost:4000/api/roles";
 
 export default function RolePage() {
-  // รายการ role (เริ่มจากข้อมูลตัวอย่าง)
-  const [roles, setRoles] = useState<Role[]>(initialRoles);
-  const [addOpen, setAddOpen] = useState(false); // เปิด/ปิด dialog เพิ่ม role
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
 
-  // รหัสถัดไป เช่นมี 4 แล้ว → "#ROLE-005" (แกะเลขจากรหัสเก่า เลขมากสุด + 1)
+  // ดึง roles จาก backend เมื่อเปิดหน้า — setState ทั้งหมดอยู่หลัง await
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch(API);
+        if (!res.ok) throw new Error("Failed to load roles.");
+        const body = await res.json();
+        setRoles(body.roles);
+        setError(null);
+      } catch {
+        setError("Cannot reach the server. Is the backend running?");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  // รหัสถัดไป เช่นมี 4 → "#ROLE-005" (เลขมากสุด + 1)
   const nextId = `#ROLE-${String(
-    roles.reduce((max, r) => Math.max(max, Number(r.id.replace("#ROLE-", ""))) || 0, 0) + 1,
+    roles.reduce(
+      (max, r) => Math.max(max, Number(r.id.replace("#ROLE-", "")) || 0),
+      0,
+    ) + 1,
   ).padStart(3, "0")}`;
 
-  // เพิ่ม role ใหม่ต่อท้ายรายการ
-  const addRole = (role: Role) => setRoles((current) => [...current, role]);
+  // เพิ่ม role: POST → สำเร็จค่อยเพิ่มใน state (throw ข้อความ error ให้ dialog โชว์)
+  const addRole = async (role: Role) => {
+    const res = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(role),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error ?? "Failed to add role.");
+    setRoles((current) => [...current, body.role]);
+  };
 
   return (
     <Box sx={{ p: { xs: 2, sm: 3, lg: 4 } }}>
@@ -41,28 +75,41 @@ export default function RolePage() {
         }
       />
 
-      {/* Role summary cards — วน 1 การ์ดต่อ 1 role */}
-      <Box
-        sx={{
-          display: "grid",
-          gap: 2.5,
-          gridTemplateColumns: {
-            xs: "1fr",
-            sm: "1fr 1fr",
-            xl: "repeat(4, 1fr)",
-          },
-          mb: 3,
-        }}
-      >
-        {roles.map((role) => (
-          <RoleCard key={role.id} role={role} />
-        ))}
-      </Box>
+      {/* สถานะโหลด / error */}
+      {loading && (
+        <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+          <CircularProgress />
+        </Box>
+      )}
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-      {/* Roles table */}
-      <RolesTable roles={roles} />
+      {/* การ์ด + ตาราง — แสดงเมื่อโหลดเสร็จ */}
+      {!loading && !error && (
+        <>
+          {/* Role summary cards */}
+          <Box
+            sx={{
+              display: "grid",
+              gap: 2.5,
+              gridTemplateColumns: {
+                xs: "1fr",
+                sm: "1fr 1fr",
+                xl: "repeat(4, 1fr)",
+              },
+              mb: 3,
+            }}
+          >
+            {roles.map((role) => (
+              <RoleCard key={role.id} role={role} />
+            ))}
+          </Box>
 
-      {/* Dialog เพิ่ม role — ส่งรหัสถัดไปให้ใช้เป็น id */}
+          {/* Roles table */}
+          <RolesTable roles={roles} />
+        </>
+      )}
+
+      {/* Dialog เพิ่ม role */}
       <AddRoleDialog
         open={addOpen}
         onClose={() => setAddOpen(false)}

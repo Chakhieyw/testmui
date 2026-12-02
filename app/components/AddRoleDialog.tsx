@@ -20,7 +20,7 @@ import type { Role } from "../data/roles";
 type AddRoleDialogProps = {
   open: boolean;
   onClose: () => void;
-  onAdd: (role: Role) => void; // callback ส่ง role ใหม่กลับหน้า
+  onAdd: (role: Role) => Promise<void>; // ยิง POST จริง (throw ถ้า backend ปฏิเสธ)
   nextId: string; // รหัสของ role ใหม่ เช่น "#ROLE-005" (หน้าคำนวณให้)
 };
 
@@ -29,13 +29,14 @@ const PERMISSION_OPTIONS = ["Dashboard", "Users", "Orders", "Products", "Setting
 
 export default function AddRoleDialog({ open, onClose, onAdd, nextId }: AddRoleDialogProps) {
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false); // ระหว่างยิง POST ไป backend
 
   const handleClose = () => {
     setError(null);
     onClose();
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const name = String(data.get("name")).trim();
@@ -52,17 +53,25 @@ export default function AddRoleDialog({ open, onClose, onAdd, nextId }: AddRoleD
       return;
     }
 
-    onAdd({
-      id: nextId,
-      name,
-      description,
-      permissions,
-      users: 0, // role ใหม่ยังไม่มีใครใช้
-      status,
-    });
+    setSaving(true);
     setError(null);
-    onClose();
-    (event.currentTarget as HTMLFormElement).reset();
+    try {
+      await onAdd({
+        id: nextId,
+        name,
+        description,
+        permissions,
+        users: 0, // role ใหม่ยังไม่มีใครใช้
+        status,
+      });
+      setError(null);
+      onClose();
+      (event.currentTarget as HTMLFormElement).reset();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -115,8 +124,10 @@ export default function AddRoleDialog({ open, onClose, onAdd, nextId }: AddRoleD
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleClose}>Cancel</Button>
-          <Button type="submit" variant="contained">
+          <Button onClick={handleClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="contained" loading={saving}>
             Add role
           </Button>
         </DialogActions>

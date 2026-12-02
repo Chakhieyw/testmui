@@ -22,17 +22,45 @@ import Alert from "@mui/material/Alert";
 
 export default function LoginForm() {
   const [rememberMe, setRememberMe] = useState(true); // สถานะ checkbox
-  const [submitting, setSubmitting] = useState(false); // ระหว่างจำลอง submit
+  const [submitting, setSubmitting] = useState(false); // ระหว่างเรียก API
+  const [error, setError] = useState<string | null>(null); // ข้อความ error จาก backend
   const router = useRouter();
 
-  // UI only: จำลองการ submit โดยไม่เรียก API — หมุน loading 800ms แล้วไปหน้า dashboard
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  // ยิง API จริงที่ backend Express (localhost:4000) — สำเร็จไปหน้า dashboard, พลาดแสดง Alert
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
+    setError(null);
+
+    // อ่านค่าจากช่องในฟอร์มตาม name
+    const data = new FormData(event.currentTarget);
+
+    try {
+      const res = await fetch("http://localhost:4000/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: data.get("email"),
+          password: data.get("password"),
+        }),
+      });
+
+      if (!res.ok) {
+        const body = await res.json();
+        throw new Error(body.error ?? "Sign in failed.");
+      }
+
+      // สำเร็จ → ไปหน้า dashboard
       router.push("/dashboard");
-    }, 800);
+    } catch (err) {
+      // "Failed to fetch" = เรียกไม่ถึง server (backend ปิด) แสดงข้อความเข้าใจง่าย
+      setError(
+        err instanceof Error && err.message !== "Failed to fetch"
+          ? err.message
+          : "Cannot reach the server. Is the backend running?",
+      );
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -88,6 +116,9 @@ export default function LoginForm() {
           {/* ฟอร์มอีเมล + รหัสผ่าน */}
           <Box component="form" onSubmit={handleSubmit} noValidate>
             <Stack spacing={2}>
+              {/* Alert error จาก backend — แสดงเมื่อรหัสผ่านผิดหรือ backend เข้าไม่ถึง */}
+              {error && <Alert severity="error">{error}</Alert>}
+
               <TextField
                 id="email"
                 name="email"

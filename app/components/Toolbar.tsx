@@ -8,15 +8,12 @@ import AppBar from "@mui/material/AppBar";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
-import InputAdornment from "@mui/material/InputAdornment";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
-import TextField from "@mui/material/TextField";
 import Toolbar from "@mui/material/Toolbar";
 import Tooltip from "@mui/material/Tooltip";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import NotificationsNoneRounded from "@mui/icons-material/NotificationsNoneRounded";
-import SearchRounded from "@mui/icons-material/SearchRounded";
 type AppToolbarProps = {
   onMenuClick?: () => void;
 };
