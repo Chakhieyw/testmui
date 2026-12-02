@@ -17,7 +17,6 @@ import Tooltip from "@mui/material/Tooltip";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import NotificationsNoneRounded from "@mui/icons-material/NotificationsNoneRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
-
 type AppToolbarProps = {
   onMenuClick?: () => void;
 };
@@ -43,7 +42,6 @@ export default function AppToolbar({ onMenuClick }: AppToolbarProps) {
         <IconButton onClick={onMenuClick} aria-label="Toggle navigation">
           <MenuRounded />
         </IconButton>
-
         {/* ช่องค้นหา — ซ่อนบนจอเล็ก (xs), ไอคอนแว่นขยายใส่ทาง startAdornment */}
         <TextField
           placeholder="Search…"
@@ -63,17 +61,14 @@ export default function AppToolbar({ onMenuClick }: AppToolbarProps) {
             },
           }}
         />
-
         {/* ตัวคั่นที่ยืดหยุ่น ดันของฝั่งขวาไปชนขอบ */}
         <Box sx={{ flexGrow: 1 }} />
-
         {/* กระดิ่งแจ้งเตือน (ยังไม่ผูกการทำงาน) */}
         <Tooltip title="Notifications">
           <IconButton aria-label="Notifications">
             <NotificationsNoneRounded />
           </IconButton>
         </Tooltip>
-
         {/* รูปโปรไฟล์ — กดเพื่อเปิดเมนู (เก็บ element ที่กดเป็น anchorEl) */}
         <IconButton
           onClick={(e) => setAnchorEl(e.currentTarget)}
@@ -83,7 +78,6 @@ export default function AppToolbar({ onMenuClick }: AppToolbarProps) {
             M
           </Avatar>
         </IconButton>
-
         {/* เมนูโปรไฟล์: เปิดเมื่อ anchorEl ไม่เป็น null, ปิดโดยเซ็ตเป็น null */}
         <Menu
           anchorEl={anchorEl}

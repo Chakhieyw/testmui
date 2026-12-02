@@ -61,4 +61,7 @@ export const users: UserRow[] = [
   { name: "Liam Smith", email: "liam@example.com", role: "Viewer", status: "Inactive" },
   { name: "Sofia Rossi", email: "sofia@example.com", role: "Editor", status: "Active" },
   { name: "David Kim", email: "david@example.com", role: "Admin", status: "Active" },
+  { name: "Emma Johnson", email: "emma@example.com", role: "Viewer", status: "Inactive" },
+  { name: "Lucas Brown", email: "lucas@example.com", role: "Editor", status: "Active" },
+  { name: "Olivia Martinez", email: "olivia@example.com", role: "Viewer", status: "Inactive" }
 ];
