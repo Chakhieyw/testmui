@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# ZCode local config (มีรหัสผ่าน DB ข้างใน ไม่ควร commit)
+.zcode/
