@@ -194,6 +194,16 @@ export async function addActivity(email, action) {
   );
 }
 
+// ดึงสิทธิ์ของ role หนึ่ง (จากชื่อ role ของผู้ใช้ เช่น "Admin")
+// คืน array เช่น ["Dashboard","Users"] — ใช้กับ requirePermission ใน server.js
+export async function getPermissionsByRole(roleName) {
+  const { rows } = await pool.query(
+    "SELECT permissions FROM roles WHERE name = $1",
+    [roleName],
+  );
+  return rows[0]?.permissions ?? [];
+}
+
 export async function findUserByEmail(email) {
   const { rows } = await pool.query(
     "SELECT * FROM users WHERE lower(email) = lower($1)",
@@ -241,6 +251,38 @@ export async function insertRole({ id, name, description, permissions, status })
     [id, name, description, JSON.stringify(permissions), status],
   );
   return rows[0];
+}
+
+// แก้ไข role — อัปเดตเฉพาะฟิลด์ที่ส่งมา (name/description/permissions/status)
+export async function updateRole(id, fields) {
+  const sets = [];
+  const values = [];
+  for (const [key, value] of Object.entries(fields)) {
+    values.push(key === "permissions" ? JSON.stringify(value) : value);
+    // COALESCE ไม่จำเป็นตรงนี้ เพราะเราสร้าง SET เองจากฟิลด์ที่ส่งมาเท่านั้น
+    sets.push(`${key} = $${values.length}`);
+  }
+  values.push(id);
+  const { rows } = await pool.query(
+    `UPDATE roles SET ${sets.join(", ")} WHERE id = $${values.length} RETURNING *`,
+    values,
+  );
+  return rows[0] ?? null;
+}
+
+// ลบ role — คืน true เมื่อลบสำเร็จ, false เมื่อไม่พบ
+export async function deleteRole(id) {
+  const { rowCount } = await pool.query("DELETE FROM roles WHERE id = $1", [id]);
+  return rowCount > 0;
+}
+
+// นับผู้ใช้ที่ถือ role นี้อยู่ (users.role เก็บชื่อ role) — ใช้กันลบ role ที่ยังมีคนใช้
+export async function countUsersWithRole(roleName) {
+  const { rows } = await pool.query(
+    "SELECT COUNT(*)::int AS n FROM users WHERE role = $1",
+    [roleName],
+  );
+  return rows[0].n;
 }
 
 export async function listOrders() {

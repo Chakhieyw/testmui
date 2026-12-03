@@ -16,12 +16,31 @@ import Typography from "@mui/material/Typography";
 import DashboardRounded from "@mui/icons-material/DashboardRounded";
 import PersonIcon from "@mui/icons-material/Person";
 import SupervisorAccountIcon from "@mui/icons-material/SupervisorAccount";
+import { useAuth } from "./AuthContext";
+import ViewInArIcon from '@mui/icons-material/ViewInAr';
 
-// รายการเมนู: label = ชื่อที่แสดง, path = URL ปลายทาง, icon = ไอคอนหน้าเมนู
+// รายการเมนู: label = ชื่อที่แสดง, path = URL ปลายทาง, icon = ไอคอน, permission ที่ต้องมี
+// permission = null หมายถึงเข้าได้ทุกคนที่ล็อกอิน (ไม่ยึด role) เช่นหน้า Account settings ของตัวเอง
 const navItems = [
-  { label: "Dashboard", path: "/dashboard", icon: <DashboardRounded /> },
-  { label: "Users", path: "/user", icon: <PersonIcon /> },
-  { label: "Roles", path: "/role", icon: <SupervisorAccountIcon /> },
+  {
+    label: "Dashboard",
+    path: "/dashboard",
+    icon: <DashboardRounded />,
+    permission: "Dashboard",
+  },
+  { label: "Users", path: "/user", icon: <PersonIcon />, permission: "Users" },
+  {
+    label: "Roles",
+    path: "/role",
+    icon: <SupervisorAccountIcon />,
+    permission: "Roles",
+  },
+  {
+    label: "3D Models",
+    path: "/3D_preview",
+    icon: <ViewInArIcon />,
+    permission: "Models",
+  }
 ];
 type SidebarProps = {
   onNavigate?: () => void;
@@ -30,10 +49,18 @@ type SidebarProps = {
 export default function Sidebar({ onNavigate }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname(); // URL ปัจจุบัน เช่น "/user"
+  const { me, permissions } = useAuth(); // ตัวตน + สิทธิ์ มาจาก AuthContext
+
+  // เมนูที่จะแสดง: มี permission ต้องตรงกับ role / permission = null เข้าได้เมื่อล็อกอิน
+  const visibleItems = navItems.filter(
+    (item) =>
+      item.permission === null ||
+      (me !== null && permissions.includes(item.permission)),
+  );
 
   // หาเมนูที่ path เริ่มด้วย URL ปัจจุบัน เพื่อไฮไลต์รายการนั้น (เช่น /user → Users)
   const active =
-    navItems.find((item) => pathname.startsWith(item.path))?.label ??
+    visibleItems.find((item) => pathname.startsWith(item.path))?.label ??
     "Dashboard";
 
   return (
@@ -71,7 +98,8 @@ export default function Sidebar({ onNavigate }: SidebarProps) {
       <Divider /> {/* เส้นแบ่งหัวออกจากเมนู */}
       {/* รายการเมนูหลัก */}
       <List sx={{ px: 1.5, py: 1.5, flexGrow: 1 }}>
-        {navItems.map((item) => {
+        {/* แสดงเฉพาะเมนูที่มีสิทธิ์ (visibleItems) */}
+        {visibleItems.map((item) => {
           const selected = item.label === active; // เมนูนี้ตรงกับหน้าปัจจุบัน?
           return (
             <ListItemButton

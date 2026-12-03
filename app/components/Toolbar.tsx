@@ -2,12 +2,11 @@
 
 // แถบด้านบน (AppBar + MUI Toolbar): ปุ่ม ☰ เปิด Drawer, ช่องค้นหา, กระดิ่งแจ้งเตือน, เมนูโปรไฟล์
 // onMenuClick = callback ที่ layout ส่งเข้ามาเพื่อสั่งเปิด Drawer ฝั่งซ้าย
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiGet, apiSend } from "../lib/api";
+import { apiSend } from "../lib/api";
+import { useAuth } from "./AuthContext";
 
-// รูปข้อมูลตัวเองที่ได้จาก GET /api/me
-type MeUser = { name: string; email: string; role: string }; // hook ของ App Router — ต้องเรียกเป็นฟังก์ชัน ห้าม import object ตรง ๆ
 import AppBar from "@mui/material/AppBar";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
@@ -28,20 +27,9 @@ export default function AppToolbar({ onMenuClick }: AppToolbarProps) {
   const router = useRouter(); // ใช้สำหรับ router.push ในเมนูโปรไฟล์
   // ตำแหน่งจุดเปิดเมนูโปรไฟล์ (null = เมนูปิดอยู่)
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-  // ผู้ใช้ที่ล็อกอินอยู่ (จาก /api/me) — null = ยังไม่ได้ล็อกอิน
-  const [me, setMe] = useState<MeUser | null>(null);
 
-  // ถาม backend ว่าใครล็อกอินอยู่ — helper ส่ง session cookie ให้แล้ว, 401 = ยังไม่ล็อกอิน
-  useEffect(() => {
-    (async () => {
-      try {
-        const body = await apiGet<{ user: MeUser }>("/api/me");
-        setMe(body.user);
-      } catch {
-        setMe(null); // ยังไม่ล็อกอิน / backend ปิด — แสดงเป็น Guest
-      }
-    })();
-  }, []);
+  // ตัวตนมาจาก AuthContext (โหลดครั้งเดียวที่ layout) — ไม่ต้อง fetch เองแล้ว
+  const { me } = useAuth();
 
   // ล็อกเอาต์: ทำลาย session ฝั่ง server แล้วกลับหน้า login
   const handleSignOut = async () => {

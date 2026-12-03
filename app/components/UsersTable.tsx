@@ -27,11 +27,12 @@ import type { UserRow } from "../data/roles";
 type UsersTableProps = {
   users: UserRow[];
   onDelete: (email: string) => void; // callback ลบผู้ใช้ (กลับไปหาหน้า)
+  canDelete: boolean; // มี permission "Users" ไหม — false = ซ่อนปุ่มลบทุกแถว
 };
 
 type SortKey = "name" | "role" | "status";
 
-export default function UsersTable({ users, onDelete }: UsersTableProps) {
+export default function UsersTable({ users, onDelete, canDelete }: UsersTableProps) {
   // ค้นหา
   const [search, setSearch] = useState("");
   // จัดเรียง: คอลัมน์ที่เรียง + ทิศทาง
@@ -170,16 +171,18 @@ export default function UsersTable({ users, onDelete }: UsersTableProps) {
                 <TableCell>
                   <StatusChip status={user.status} />
                 </TableCell>
-                {/* ปุ่มลบแถว — กดแล้วเรียก onDelete กลับไปที่หน้า */}
+                {/* ปุ่มลบแถว — แสดงเฉพาะคนที่มี permission "Users" */}
                 <TableCell align="right">
-                  <IconButton
-                    size="small"
-                    color="error"
-                    aria-label={`Delete ${user.name}`}
-                    onClick={() => onDelete(user.email)}
-                  >
-                    <DeleteRounded fontSize="small" />
-                  </IconButton>
+                  {canDelete && (
+                    <IconButton
+                      size="small"
+                      color="error"
+                      aria-label={`Delete ${user.name}`}
+                      onClick={() => onDelete(user.email)}
+                    >
+                      <DeleteRounded fontSize="small" />
+                    </IconButton>
+                  )}
                 </TableCell>
               </TableRow>
             ))}

@@ -1,7 +1,7 @@
 "use client";
 
 // หน้า Account Settings (/settings) — ประกอบจาก 3 แผง: รหัสผ่าน, การแจ้งเตือน, danger zone
-// layout: จอเล็กเรียงแนวตั้ง, จอกว้างแบ่ง 2 คอลัมน์ (รหัสผ่านซ้าย / ที่เหลือขวา)
+// เข้าได้ทุกคนที่ล็อกอิน (เป็นการตั้งค่าของตัวเอง ไม่ยึด role) — ไม่ล็อกอินถูกเด้งไป login โดย AuthProvider
 import Box from "@mui/material/Box";
 import PageHeader from "../../components/PageHeader";
 import PasswordPanel from "../../components/PasswordPanel";

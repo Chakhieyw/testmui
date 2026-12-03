@@ -2,6 +2,7 @@
 // เริ่มทำงาน: cd backend && npm start
 // ข้อกำหนด: PostgreSQL รันอยู่ (default ตาม dbConfig.js หรือใช้ env PG*)
 // API:
+//   POST /api/register       สมัครสมาชิก { name, email, password } → ล็อกอินทันที
 //   GET  /api/profile        profile ของผู้ล็อกอิน + ประวัติกิจกรรม — 🔒
 //   POST /api/login          ตรวจ email/password → สร้าง session (cookie httpOnly)
 //   GET  /api/me             ดูผู้ใช้ที่ล็อกอินอยู่ (จาก session) — 401 ถ้ายังไม่ล็อกอิน
@@ -25,9 +26,13 @@ import {
   deleteUserByEmail,
   listRoles,
   insertRole,
+  updateRole,
+  deleteRole,
+  countUsersWithRole,
   listOrders,
   hashPassword,
   getProfileByEmail,
+  getPermissionsByRole,
 } from "./db.js";
 
 const app = express();
@@ -65,6 +70,38 @@ function requireAuth(req, res, next) {
   next();
 }
 
+// Middleware ตรวจสิทธิ์ — ต้องล็อกอิน "และ" role ของผู้ใช้มี permission นั้น
+// requirePermission("Users") = role ต้องมี permission "Users" (ดูในตาราง roles)
+function requirePermission(permission) {
+  return async (req, res, next) => {
+    if (!req.session.user) {
+      return res.status(401).json({ error: "Please sign in first." });
+    }
+    try {
+      const permissions = await getPermissionsByRole(req.session.user.role);
+      if (!permissions.includes(permission)) {
+        return res
+          .status(403)
+          .json({ error: `Your role (${req.session.user.role}) lacks "${permission}" permission.` });
+      }
+      next();
+    } catch (err) {
+      console.error("permission error:", err.message);
+      res.status(500).json({ error: "Server error." });
+    }
+  };
+}
+
+// สิทธิ์ของตัวเอง (จาก role ที่ล็อกอินอยู่) — หน้าเว็บใช้ซ่อน/ปิดปุ่มตามสิทธิ์
+app.get("/api/permissions", requireAuth, async (req, res) => {
+  try {
+    const permissions = await getPermissionsByRole(req.session.user.role);
+    res.json({ permissions });
+  } catch (err) {
+    res.status(500).json({ error: "Server error." });
+  }
+});
+
 // ===== Auth =====
 // ล็อกอินสำเร็จ → เก็บข้อมูลผู้ใช้ใน session (browser ได้ cookie กลับไปถือ)
 app.post("/api/login", async (req, res) => {
@@ -100,6 +137,41 @@ app.post("/api/logout", (req, res) => {
   });
 });
 
+// ===== Register =====
+// สมัครสมาชิกใหม่: บันทึกลงตาราง users (role = Viewer เสมอ)
+// สำเร็จแล้วสร้าง session ให้ทันที = สมัครเสร็จล็อกอินอยู่แล้ว ไม่ต้องพิมพ์รหัสผ่านซ้ำ
+app.post("/api/register", async (req, res) => {
+  const { name, email, password } = req.body ?? {};
+
+  if (!name || !email || !password) {
+    return res.status(400).json({ error: "Name, email and password are required." });
+  }
+  if (String(password).length < 8) {
+    return res.status(400).json({ error: "Password must be at least 8 characters." });
+  }
+
+  try {
+    const user = await insertUser({
+      name,
+      email,
+      role: "Viewer", // สมาชิกใหม่ได้สิทธิ์อ่านอย่างเดียว ไม่ให้ตั้ง Admin เอง
+      status: "Active",
+      passwordHash: hashPassword(password), // hash รหัสที่ผู้ใช้ตั้ง ไม่ใช่ default
+    });
+
+    // ล็อกอินให้เลย — เก็บ user ใน session เหมือน POST /api/login
+    req.session.user = { name: user.name, email: user.email, role: user.role };
+    res.status(201).json({ user: req.session.user });
+  } catch (err) {
+    if (err.code === "23505") {
+      // UNIQUE constraint จับ email ซ้ำ
+      return res.status(409).json({ error: "This email is already registered." });
+    }
+    console.error("register error:", err.message);
+    res.status(500).json({ error: "Server error." });
+  }
+});
+
 // ===== Profile =====
 // ข้อมูลส่วนตัวของผู้ที่ล็อกอินอยู่ + ประวัติกิจกรรม — 🔒 ต้องล็อกอิน
 app.get("/api/profile", requireAuth, async (req, res) => {
@@ -114,7 +186,8 @@ app.get("/api/profile", requireAuth, async (req, res) => {
 });
 
 // ===== Users =====
-app.get("/api/users", async (_req, res) => {
+// 🔒 การอ่านก็ต้องล็อกอินด้วย — ข้อมูลผู้ใช้ไม่เปิดให้คนแปลกหน้า
+app.get("/api/users", requireAuth, async (_req, res) => {
   try {
     res.json({ users: await listUsers() });
   } catch (err) {
@@ -122,7 +195,7 @@ app.get("/api/users", async (_req, res) => {
   }
 });
 
-app.post("/api/users", requireAuth, async (req, res) => {
+app.post("/api/users", requirePermission("Users"), async (req, res) => {
   const { name, email, role, status } = req.body ?? {};
   if (!name || !email || !role) {
     return res.status(400).json({ error: "Name, email and role are required." });
@@ -146,7 +219,7 @@ app.post("/api/users", requireAuth, async (req, res) => {
   }
 });
 
-app.delete("/api/users/:email", requireAuth, async (req, res) => {
+app.delete("/api/users/:email", requirePermission("Users"), async (req, res) => {
   try {
     const ok = await deleteUserByEmail(req.params.email);
     if (!ok) return res.status(404).json({ error: "User not found." });
@@ -157,7 +230,7 @@ app.delete("/api/users/:email", requireAuth, async (req, res) => {
 });
 
 // ===== Roles =====
-app.get("/api/roles", async (_req, res) => {
+app.get("/api/roles", requireAuth, async (_req, res) => {
   try {
     res.json({ roles: await listRoles() });
   } catch (err) {
@@ -165,7 +238,7 @@ app.get("/api/roles", async (_req, res) => {
   }
 });
 
-app.post("/api/roles", requireAuth, async (req, res) => {
+app.post("/api/roles", requirePermission("Roles"), async (req, res) => {
   const { id, name, description, permissions, status } = req.body ?? {};
   if (!id || !name || !Array.isArray(permissions) || permissions.length === 0) {
     return res
@@ -190,8 +263,66 @@ app.post("/api/roles", requireAuth, async (req, res) => {
   }
 });
 
+// PATCH /api/roles/:id — แก้ไข role — 🔒 ต้องมี permission "Roles"
+app.patch("/api/roles/:id", requirePermission("Roles"), async (req, res) => {
+  const { name, description, permissions, status } = req.body ?? {};
+
+  // เก็บเฉพาะฟิลด์ที่ส่งมาจริง — PATCH แก้เท่าที่ขอ ไม่ต้องส่งครบ
+  const fields = {};
+  if (name !== undefined) fields.name = name;
+  if (description !== undefined) fields.description = description;
+  if (permissions !== undefined) {
+    if (!Array.isArray(permissions) || permissions.length === 0) {
+      return res
+        .status(400)
+        .json({ error: "Permissions must be a non-empty array." });
+    }
+    fields.permissions = permissions;
+  }
+  if (status !== undefined) fields.status = status;
+
+  if (Object.keys(fields).length === 0) {
+    return res.status(400).json({ error: "Nothing to update." });
+  }
+
+  try {
+    const role = await updateRole(req.params.id, fields);
+    if (!role) return res.status(404).json({ error: "Role not found." });
+    res.json({ role });
+  } catch (err) {
+    if (err.code === "23505") {
+      return res.status(409).json({ error: "Role name already exists." });
+    }
+    console.error("update role error:", err.message);
+    res.status(500).json({ error: "Server error." });
+  }
+});
+
+// DELETE /api/roles/:id — ลบ role — 🔒 ต้องมี permission "Roles"
+// กติกา: role ที่ยังมีผู้ใช้ถืออยู่ ลบไม่ได้ (กันผู้ใช้กลายเป็น role ที่ไม่มีอยู่)
+app.delete("/api/roles/:id", requirePermission("Roles"), async (req, res) => {
+  try {
+    const role = await listRoles();
+    const target = role.find((r) => r.id === req.params.id);
+    if (!target) return res.status(404).json({ error: "Role not found." });
+
+    const userCount = await countUsersWithRole(target.name);
+    if (userCount > 0) {
+      return res.status(409).json({
+        error: `Cannot delete "${target.name}" — ${userCount} user(s) still have this role. Reassign them first.`,
+      });
+    }
+
+    await deleteRole(req.params.id);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("delete role error:", err.message);
+    res.status(500).json({ error: "Server error." });
+  }
+});
+
 // ===== Orders =====
-app.get("/api/orders", async (_req, res) => {
+app.get("/api/orders", requireAuth, async (_req, res) => {
   try {
     res.json({ orders: await listOrders() });
   } catch (err) {

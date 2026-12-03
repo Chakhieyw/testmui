@@ -16,15 +16,17 @@ import Typography from "@mui/material/Typography";
 import PersonAddRounded from "@mui/icons-material/PersonAddRounded";
 import { useRouter } from "next/navigation";
 import PasswordInput from "./PasswordInput";
+import { apiSend } from "../lib/api";
 
 export default function SignupForm() {
-  const [submitting, setSubmitting] = useState(false); // ระหว่างจำลอง submit
+  const [submitting, setSubmitting] = useState(false); // ระหว่างเรียก API
   const [agree, setAgree] = useState(false); // checkbox ยอมรับเงื่อนไข
   const [error, setError] = useState<string | null>(null); // ข้อความตรวจใน form
   const router = useRouter();
 
-  // UI only: จำลองการสมัคร — ตรวจว่ารหัสผ่าน 2 ช่องตรงกันก่อน แล้วไปหน้า dashboard
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  // ยิง POST /api/register จริง — สำเร็จ backend สร้าง session ให้เลย
+  // จึงเข้า /dashboard ได้ทันทีโดยไม่ต้องล็อกอินซ้ำ
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
 
@@ -33,16 +35,29 @@ export default function SignupForm() {
     const password = String(data.get("password"));
     const confirmPassword = String(data.get("confirmPassword"));
 
+    // ตรวจฝั่ง client ก่อน (backend ตรวจอีกชั้นเสมอ — ฝั่ง client เพื่อ UX)
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
 
     setSubmitting(true);
-    setTimeout(() => {
+    try {
+      await apiSend("/api/register", "POST", {
+        name: data.get("name"),
+        email: data.get("email"),
+        password,
+      });
+      router.push("/dashboard"); // สำเร็จ = ล็อกอินอยู่แล้ว เข้า dashboard เลย
+    } catch (err) {
+      // เช่น 409 อีเมลซ้ำ หรือ backend ปิด — helper จัดข้อความให้แล้ว
+      setError(err instanceof Error ? err.message : "Sign up failed.");
       setSubmitting(false);
-      router.push("/dashboard");
-    }, 800);
+    }
   };
 
   return (

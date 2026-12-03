@@ -15,10 +15,12 @@
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
     "@mui/styled-engine-sc": "^9.6.0",
+    "@types/three": "^0.187.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "styled-components": "^6.7.0"
+    "styled-components": "^6.7.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

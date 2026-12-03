@@ -12,9 +12,13 @@ import PageHeader from "../../components/PageHeader";
 import UsersTable from "../../components/UsersTable";
 import AddUserDialog from "../../components/AddUserDialog";
 import { apiGet, apiSend } from "../../lib/api";
+import { useAuth } from "../../components/AuthContext";
 import type { UserRow } from "../../data/roles";
 
 export default function UserPage() {
+  // สิทธิ์จาก AuthContext — role ที่มี permission "Users" ถึงจะเข้าหน้านี้ได้
+  const { hasPermission, loading: authLoading } = useAuth();
+  const canManage = hasPermission("Users");
   const [users, setUsers] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true); // ระหว่าง GET ครั้งแรก
   const [error, setError] = useState<string | null>(null); // error จาก API
@@ -58,26 +62,46 @@ export default function UserPage() {
         title="Users"
         subtitle="Manage user accounts and their permissions."
         action={
-          <Button
-            variant="contained"
-            startIcon={<AddRounded />}
-            onClick={() => setAddOpen(true)}
-          >
-            Add user
-          </Button>
+          // ซ่อนปุ่มเพิ่มผู้ใช้ถ้า role ไม่มี permission "Users" (เช่น Viewer)
+          canManage && (
+            <Button
+              variant="contained"
+              startIcon={<AddRounded />}
+              onClick={() => setAddOpen(true)}
+            >
+              Add user
+            </Button>
+          )
         }
       />
 
-      {/* สถานะโหลด / error */}
-      {loading && (
+      {/* ไม่มี permission "Users" → แสดงข้อความแทนเนื้อหาทั้งหมด
+          (authLoading รอให้ context ตรวจสิทธิ์เสร็จก่อน กันแวบแรกแสดง "ไม่มีสิทธิ์" ผิด) */}
+      {authLoading && (
         <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
           <CircularProgress />
         </Box>
       )}
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {!authLoading && !canManage && (
+        <Alert severity="warning">
+          You don&apos;t have permission to view this page.
+        </Alert>
+      )}
+
+      {/* สถานะโหลด / error */}
+      {!authLoading && canManage && loading && (
+        <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+          <CircularProgress />
+        </Box>
+      )}
+      {!authLoading && canManage && error && (
+        <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>
+      )}
 
       {/* ตาราง — แสดงเมื่อโหลดเสร็จ (ไม่ว่าจะมีข้อมูลหรือไม่) */}
-      {!loading && !error && <UsersTable users={users} onDelete={deleteUser} />}
+      {!authLoading && canManage && !loading && !error && (
+        <UsersTable users={users} onDelete={deleteUser} canDelete={canManage} />
+      )}
 
       {/* Dialog เพิ่มผู้ใช้ — onAdd เป็น async ที่ยิง POST จริง */}
       <AddUserDialog
